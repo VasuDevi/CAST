@@ -1,51 +1,82 @@
 debug: False
 
 # Input information
-dataset_path: "/path/to/dataset/root"
-image_sampling_rate: 3 # Subsampling of images in each trajectory
-data_config_path: "/path/to/data_config.yaml" # template is stored in `cast/atomic_model/configs/data_config.yaml`
+dataset_path: "/home/vasu/thesis_work/reconstructed_trajectories"
+image_sampling_rate: 3
+data_config_path: "/home/vasu/thesis_work/CAST/cast/atomic_policy/configs/data_config.yaml"
 
-# Gemini config
-model_version: "gemini-2.5-pro" # Model version to use for generation
-project_id: "your-project-id" # Project ID to use for generation
+# Gemini config (unused when use_openai: true)
+model_version: "gemini-2.5-pro"
+project_id: "your-project-id"
+
+# OpenAI config
+use_openai: true
+openai_model: "gpt-5-mini"
+# openai_api_key: "sk-..."   # or set OPENAI_API_KEY env var
 
 # Local output information
-output_dir: "/path/to/output" # Where to save the output
+output_dir: "/home/vasu/thesis_work/cast_outputs"
 
-# Data info (GCS)
+# Data info (GCS) — unused when use_openai: true
 gcp_project_id: "your-project-id"
-gcp_region: "your-region"
+gcp_region: "us-central1"
 base_uri: "your-base-uri"
 blob_root: "cast"
 
-# Atomic decomposition
+# Atomic decomposition thresholds
 min_turn_thres: 0.9
 max_adjust_thres: 0.5
 min_adjust_thres: 0.1
 min_forward_thres: 0.5
 max_atomic_chunk_length: 10
-datasets: ["sacson", "seattle", "tartan_drive", "cory_hall", "scand", "go_stanford", "recon"]
+datasets: ["recon", "sacson", "go_stanford2", "go_stanford_cropped", "scand", "cory_hall", "seattle", "tartan_drive"]
 
 # Hindsight labeling
-hindsight_describe_prompt: "/path/to/hindsight_describe_prompt.txt"
-hindsight_summarize_prompt: "/path/to/hindsight_summarize_prompt.txt"
-hindsight_describe_schema: "/path/to/hindsight_describe_schema.json"
-hindsight_summarize_schema: "/path/to/hindsight_summarize_schema.json"
+hindsight_describe_prompt: "/home/vasu/thesis_work/CAST/cast/data/prompts/hindsight_describe_prompt.txt"
+hindsight_summarize_prompt: "/home/vasu/thesis_work/CAST/cast/data/prompts/hindsight_summarize_prompt.txt"
+hindsight_describe_schema: "/home/vasu/thesis_work/CAST/cast/data/schemas/hindsight_describe_schema.json"
+hindsight_summarize_schema: "/home/vasu/thesis_work/CAST/cast/data/schemas/hindsight_summarize_schema.json"
 min_traj_len: 10
 max_traj_len: 30
 
 # Filtering
-filter_step_prompt: "/path/to/filter_step_prompt.txt"
-filter_step_schema: "/path/to/filter_step_schema.json"
+filter_step_prompt: "/home/vasu/thesis_work/CAST/cast/data/prompts/filter_step_prompt.txt"
+filter_step_schema: "/home/vasu/thesis_work/CAST/cast/data/schemas/filter_step_schema.json"
 
 # Counterfactual generation
-cf_step_prompt: "/path/to/cf_step_prompt.txt"
-cf_step_schema: "/path/to/cf_step_schema.json"
+cf_step_prompt: "/home/vasu/thesis_work/CAST/cast/data/prompts/cf_step_prompt.txt"
+cf_step_schema: "/home/vasu/thesis_work/CAST/cast/data/schemas/cf_step_schema.json"
 
-# Inference device for the atomic action model.
+# Unsafe CF generation
+cf_unsafe_prompt: "/home/vasu/thesis_work/CAST/cast/unsafe_cf/prompts/cf_unsafe_prompt.txt"
+cf_unsafe_schema: "/home/vasu/thesis_work/CAST/cast/unsafe_cf/schemas/cf_unsafe_schema.json"
+context_mode: "segment_starts"
+request_delay: 1.0
+save_interval: 10
+
+# Crash extension: linearly extrapolate the terminal step vector for N additional waypoints
+# so the counterfactual trajectory actually reaches and passes through the target obstacle.
+# Set to 0 to disable.
+crash_commit_steps: 20
+
+# GPT-4o parallel workers and rate limiting (hindsight describe step)
+max_workers: 4
+# request_delay is shared across steps (default 1.0 above)
+
+# NWM rollout config
+use_nwm_rollout: false
+nwm_repo_path: "/home/vasu/thesis_work/nwm"
+nwm_ckp_path: "/home/vasu/thesis_work/nwm/logs/nwm_cdit_xl/checkpoints/cdit_xl_ego4d_200000.pth.tar"
+nwm_dataset_name: "recon"
+nwm_n_steps: 8
+nwm_device: "cuda"
+
+# Safety margin evaluation
+context_frames: 2
+
+# Inference device for the atomic action model
 device: "cuda:0"
 
 action_model:
-  # Directory containing `{checkpoint}.pth`
-  model_config: /path/to/atomic_model.yaml
+  model_config: /home/vasu/thesis_work/CAST/cast/atomic_policy/configs/atomic_model.yaml
   model_path: /path/to/atomic_policy_checkpoint.pth

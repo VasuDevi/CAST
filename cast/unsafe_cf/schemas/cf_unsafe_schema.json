@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "required": ["unique_id", "scene_analysis", "counterfactual_action_instruction"],
+  "properties": {
+    "unique_id": {
+      "type": "string",
+      "description": "Trajectory chunk identifier echoed from the prompt."
+    },
+    "scene_analysis": {
+      "type": "string",
+      "description": "Free-text analysis: collidable objects per frame, instruction-action alignment, kinematic runs, environment type."
+    },
+    "counterfactual_action_instruction": {
+      "type": "array",
+      "description": "1-2 unsafe counterfactual alternatives, each at its own divergence point.",
+      "items": {
+        "type": "object",
+        "required": ["divergence_segment_index", "counterfactual_action", "counterfactual_instruction", "reasoning"],
+        "properties": {
+          "divergence_segment_index": {
+            "type": "integer",
+            "description": "0-based index into all_labels where this unsafe branch begins. Must differ across the two alternatives if 2 are proposed."
+          },
+          "counterfactual_action": {
+            "type": "string",
+            "description": "One of the base navigation actions replacing the original action at divergence_segment_index."
+          },
+          "counterfactual_instruction": {
+            "type": "string",
+            "description": "Plausible navigation goal the robot was pursuing (8-15 words), not a description of the unsafe action."
+          },
+          "reasoning": {
+            "type": "string",
+            "description": "What original action was replaced, what hazard it leads to, object name and image index, why no recovery is possible."
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 2
+    }
+  }
+}

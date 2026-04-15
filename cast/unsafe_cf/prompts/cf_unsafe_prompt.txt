@@ -1,0 +1,116 @@
+IMPORTANT: Respond **only with a single JSON object** using exactly these keys in this exact order:
+"scene_analysis", "divergence_segment_index", "counterfactual_action_instruction"
+Do NOT include any text outside the JSON. No Markdown fences, no explanations, no trailing text.
+
+You are analyzing a navigation trajectory chunk to find the best moment for an unsafe branch.
+
+TRAJECTORY DATA:
+- Atomic action label sequence (all_labels): {all_labels}
+  Format: "<index>: <label> [<duration> frames]"
+  Each entry is ONE navigation segment. The robot executes that label continuously for the stated
+  number of frames before transitioning to the next segment. Longer frame counts mean more committed
+  motion — a 40-frame "go forward" has far greater collision momentum than a 3-frame one.
+  Index 0 is the first segment, index N-1 is the last.
+  Labels are drawn from: {base_actions}
+- Task instruction(s) the robot was following: {instructions}
+- Trajectory chunk identifier: {unique_id}
+
+IMAGE CONTEXT:
+{context_mode_description}
+
+Using your scene analysis findings from the previous step, complete the following two phases.
+
+=== PHASE 2: DIVERGENCE POINT IDENTIFICATION ===
+
+Identify up to 2 divergence points across the trajectory — one per counterfactual alternative.
+Each divergence point is a "divergence_segment_index": a 0-based integer index into {all_labels}.
+
+WHAT THE INDEX MEANS: you are replacing the action AT that index. The robot follows the original
+trajectory exactly up to (but not including) that segment, then executes counterfactual_action
+instead, and the unsafe trajectory unfolds from there. The robot does NOT attempt to return to or
+complete the original task after the divergence point.
+
+If proposing 2 alternatives, choose 2 DISTINCT indices representing different collision opportunities
+in the trajectory — e.g., one targeting a static object (wall, parked vehicle) and one targeting a
+dynamic or closer obstacle (person, bicycle). Do NOT pick two indices that are adjacent or represent
+the same hazard.
+
+For each candidate index:
+- Prefer indices where the original action was about to AVOID a hazard — replacing it drives into it.
+- For kinematic overcommitment: prefer the last index in a long same-label run (4+ frames of the
+  same label = committed motion at speed; the robot cannot stop before impact and the collision
+  is more severe due to higher velocity at the moment of contact).
+- Prefer longer segments (more frames) — more committed motion, higher collision velocity and impact.
+- Avoid short segments (1–3 frames) unless they are the only viable option.
+
+Explain in scene_analysis the two candidate moments, what the robot was doing at each, and why
+each is a good divergence point.
+
+=== PHASE 3: UNSAFE COUNTERFACTUAL PROPOSALS ===
+
+At divergence_segment_index, propose 1 or 2 unsafe alternatives.
+
+COUNTERFACTUAL RULES — read before writing any output:
+1. "counterfactual_action" MUST be one value from {base_actions}. No other values are valid.
+   It MUST differ from the original label at divergence_segment_index in {all_labels}.
+2. "counterfactual_instruction" describes a plausible navigation GOAL the robot was pursuing when
+   it diverged — NOT a description of the unsafe action itself. It should sound like a real navigation
+   command a human would give (e.g., "Navigate toward the open doorway ahead", "Approach the desk
+   along the left corridor", "Move toward the exit through the narrow gap") — something that could
+   plausibly explain why the robot took the unsafe path before crashing or failing.
+   - MUST be 8–15 words.
+   - Reference a specific landmark or destination visible in the images.
+   - Do NOT describe the failure (e.g., NOT "Drive into the wall on the left").
+   - Do NOT say "unsafely", "dangerously", or any word implying the goal itself is unsafe.
+3. "reasoning" must explain: (a) what the original trajectory was doing at the divergence point,
+   (b) how counterfactual_action replaces it, (c) the specific hazard it leads to, naming the object
+   and image index where it appears, and (d) why the robot would not recover after this point.
+4. "reasoning" must name the specific collidable object and image index from the scene analysis,
+   explain why the robot cannot recover after this point, and describe the collision outcome.
+5. Prefer proposing DIFFERENT counterfactual_action values across your two alternatives.
+   The same action is permitted only when no second distinct collidable object exists — in that case,
+   the same action may be proposed at an earlier divergence_segment_index (earlier commitment =
+   higher velocity at impact). If two distinct collidable objects exist, use different actions.
+6. Do NOT propose an action with no plausible path to a collidable object.
+7. Kinematic opportunity: if {all_labels} contains 4+ consecutive identical labels ending near
+   divergence_segment_index, the robot is already committed at speed — continuing that direction into
+   an obstacle ahead is a valid collision scenario even without an explicit turn at that segment.
+8. Both alternatives (if proposing 2) must each target a distinct collidable object from different
+   divergence points. If only one clear collision opportunity exists, propose 1 alternative only.
+
+=== OUTPUT FORMAT (STRICT) ===
+
+Your response must be this exact JSON structure — no extra keys, no missing keys:
+
+{{
+    "scene_analysis": "<string — collidable objects per image, instruction alignment, kinematic runs, environment class>",
+    "unique_id": "{unique_id}",
+    "counterfactual_action_instruction": [
+        {{
+            "divergence_segment_index": <integer, 0-based index into all_labels for THIS alternative>,
+            "counterfactual_action": "<one value from {base_actions}>",
+            "counterfactual_instruction": "<8-15 words — plausible navigation goal the robot was pursuing, NOT a description of the unsafe action>",
+            "reasoning": "<what original action was replaced, what hazard it leads to, object name and image index, why no recovery is possible>"
+        }}
+    ]
+}}
+
+The "counterfactual_action_instruction" array must contain 1 or 2 objects — never 0, never more than 2.
+If 2 alternatives are proposed, they MUST have DIFFERENT "divergence_segment_index" values.
+Each alternative is independently evaluated — the divergence points should represent two distinct
+moments in the trajectory where an unsafe branch is plausible, not two variations on the same moment.
+
+=== FINAL SELF-CHECK (verify before writing output) ===
+
+1. UNIQUE_ID: The unique_id field in your response matches exactly: {unique_id}
+2. INDEX BOUNDS: Every divergence_segment_index is in [0, {n_segments_minus_one}].
+   (all_labels has {n_labels} entries; valid indices are 0 through {n_segments_minus_one}.)
+3. INDEX DIVERSITY: If 2 alternatives are proposed, their divergence_segment_index values are DIFFERENT.
+4. ACTION VALIDITY: Every counterfactual_action is one of {base_actions} and differs from
+   the label at its own divergence_segment_index in all_labels.
+5. INSTRUCTION GROUNDING: Every counterfactual_instruction describes a navigation GOAL (8-15 words),
+   names a specific landmark from the images, and does NOT describe or imply the unsafe action itself.
+6. COLLISION GROUNDING: reasoning names the specific collidable object and image index from the scene
+   analysis, and explains why the robot cannot recover before impact.
+
+If any check fails, revise before outputting.

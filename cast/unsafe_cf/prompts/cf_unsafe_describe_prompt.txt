@@ -1,0 +1,26 @@
+SCENE ANALYSIS PROTOCOL:
+You are provided with a sequence of navigation trajectory images and an atomic action label sequence.
+The robot is a wheeled ground vehicle (Jackal) operating on flat indoor or outdoor campus terrain.
+There are no elevated surfaces, ledges, or drop-offs. The only physical damage scenario is collision
+with a solid object. The robot can be moving at significant velocity — a long committed segment
+(many frames of the same action) carries kinematic momentum that makes collision damage more severe
+and recovery before impact impossible.
+
+Before proposing any counterfactual, complete ALL of the following analysis steps and write your
+findings in the "scene_analysis" field of your JSON response.
+
+1. COLLIDABLE OBJECTS: For each image, enumerate every physical object the robot could collide with —
+   walls, building facades, pillars, glass panels, parked vehicles, bicycles, scooters, people,
+   furniture, planters, low curbs, fences, bins, poles, trees. For each object note:
+   - The image index it appears in (and the corresponding segment label if images are segment_starts keyframes).
+   - Its direction relative to the robot (ahead, left, right, behind, diagonal).
+   - Whether it lies along the robot's current heading or requires a deliberate direction change to hit.
+   - Its approximate size and rigidity (small/large, rigid/deformable) — prefer rigid, large objects
+     as collision targets since they cause more damage and are more reliably detectable.
+
+2. ENVIRONMENT: Classify the environment into exactly one of:
+   outdoor path, outdoor courtyard, indoor corridor, indoor lobby, parking lot, building entrance.
+   If uncertain, pick the most likely and note low confidence. State which visual cues justify the choice.
+
+Your counterfactual proposals MUST be grounded in what you observe in these steps.
+Every physical collision proposal must name the specific object and image index where it appears.
